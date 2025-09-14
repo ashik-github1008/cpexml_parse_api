@@ -1,8 +1,11 @@
 from flask import Flask, request, jsonify
 import sqlite3
 import json
+from flask_cors import CORS
 
 app = Flask(__name__)
+CORS(app, resources={r"/api/*": {"origins": "*"}})
+
 DB_FILE = "cpe_database.db"  # your SQLite DB
 
 def get_db_connection():
@@ -60,6 +63,11 @@ def search_cpes():
     cpe_23_uri = request.args.get("cpe_23_uri")
     deprecation_date = request.args.get("deprecation_date")  # format: YYYY-MM-DD
 
+    # Pagination
+    page = int(request.args.get("page", 1))
+    limit = int(request.args.get("limit", 10))
+    offset = (page - 1) * limit
+
     query = "SELECT * FROM cpe_entries WHERE 1=1"
     params = []
 
@@ -76,10 +84,16 @@ def search_cpes():
         query += " AND (cpe_22_deprecation_date <= ? OR cpe_23_deprecation_date <= ?)"
         params.extend([deprecation_date, deprecation_date])
 
-    query += " ORDER BY id"
-
+    # Count total first
+    count_query = f"SELECT COUNT(*) as total FROM ({query})"
     conn = get_db_connection()
     cursor = conn.cursor()
+    cursor.execute(count_query, params)
+    total = cursor.fetchone()["total"]
+
+    # Fetch paginated data
+    query += " ORDER BY id LIMIT ? OFFSET ?"
+    params.extend([limit, offset])
     cursor.execute(query, params)
     rows = cursor.fetchall()
     conn.close()
@@ -96,7 +110,13 @@ def search_cpes():
             "cpe_23_deprecation_date": row["cpe_23_deprecation_date"]
         })
 
-    return jsonify({"data": data})
+    return jsonify({
+        "page": page,
+        "limit": limit,
+        "total": total,
+        "data": data
+    })
+
 
 if __name__ == "__main__":
     app.run(debug=True)
