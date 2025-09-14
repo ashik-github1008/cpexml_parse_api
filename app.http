@@ -1,0 +1,5 @@
+### Get All CPEs (Paginated) ###
+GET http://127.0.0.1:5000/api/cpes?page=1&limit=10
+
+### Sample Search CPEs: ###
+GET http://127.0.0.1:5000/api/cpes/search?cpe_title=@nubosoftware/node-static%20Project%20@nubosoftware/node-static%20for%20Node.js
